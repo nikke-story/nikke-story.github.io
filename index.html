@@ -17,6 +17,9 @@ try{
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="manifest" href="./manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="니케 스토리">
 <meta name="description" content="승리의 여신: 니케(NIKKE) 메인 스토리·이벤트·사이드·인연스토리를 어떤 순서로 보면 되는지 정리한 비공식 팬 가이드. 필수·선택 스토리와 OLD TALES 분기 루트, 추천 아카이브까지 한눈에 확인하세요.">
 <link rel="canonical" href="https://nikke-story.github.io/">
 <meta name="robots" content="index,follow,max-image-preview:large">
@@ -121,6 +124,7 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 .btn-primary{background:var(--text); color:var(--bg); border-color:var(--text);}
 .btn-primary:hover{background:var(--red); border-color:var(--red); color:#fff;}
 .btn svg{width:16px; height:16px; flex-shrink:0;}
+.btn[hidden]{display:none;}
 /* 히어로 세 번째 버튼: 자매 사이트(뉴비 FAQ) — 주요 버튼보다 한 단계 가볍게 */
 .btn-sister{margin-left:auto; background:color-mix(in srgb, var(--surface) 55%, transparent); border-style:dashed; color:var(--text-2); text-decoration:none !important;}   /* 한 줄에 들어가면 오른쪽 끝에 따로 */
 .hero-actions.sister-wrapped .btn-sister{margin-left:0;}   /* 다음 줄로 넘어가면 왼쪽 정렬 */
@@ -281,6 +285,7 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 .tour-news span{display:flex; align-items:center; gap:7px; line-height:1.5;}
 .tour-news i{flex:none; width:6px; height:6px; border-radius:50%; background:var(--tc);}
 .tour-news b{color:var(--text);}
+.tour-news.tour-plain span{display:block;}
 .tour-news-more{color:var(--text-3); padding-left:13px;}
 .tour-news-date{display:block; margin-top:8px; font-family:var(--font-mono); font-size:.72rem; color:var(--text-3);}
 .tour-actions{display:flex; align-items:center; gap:6px; margin-top:14px;}
@@ -860,6 +865,7 @@ footer.site-footer .nw{white-space:nowrap;}
       <div class="hero-actions">
         <button type="button" class="btn btn-primary" id="heroReadme"><span class="rd-face" aria-hidden="true"><img src="./images/sprite/si_c907_00_s.png" alt="" onerror="this.parentElement.remove()"></span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5.5C8.5 4.3 6.3 3.8 3 4v11c3.3-.2 5.5.3 7 1.5 1.5-1.2 3.7-1.7 7-1.5V4c-3.3-.2-5.5.3-7 1.5z"/><path d="M10 5.5v11"/></svg>읽어주세요 먼저 보기</button>
         <button type="button" class="btn" id="heroResume"></button>
+        <button type="button" class="btn" id="heroInstall" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="2.5" width="9" height="15" rx="2"/><path d="M10 6.5v6M7.5 10 10 12.5 12.5 10"/></svg>홈 화면에 추가</button>
         <a class="btn btn-sister" href="https://nikke-faq.github.io/"><span class="btn-sub">니케가 처음이라면</span>뉴비 FAQ<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11 11 5M6 5h5v5"/></svg></a>
       </div>
       <div class="hero-meta">최종 업데이트 <time id="lastUpdatedTime" datetime="2026-10-29"><strong id="lastUpdatedDate">2026.10.29</strong></time></div>
@@ -1939,6 +1945,12 @@ const Tour = (function(){
       actEl.append(btn("괜찮아요", "tour-later", ()=> end(true)), btn("둘러보기", "tour-next", ()=> start()));
       return;
     }
+    if(mode === "say"){
+      stepEl.textContent = ""; skipEl.hidden = true; foot.classList.add("is-empty");
+      textEl.innerHTML = sayHTML;
+      actEl.append(btn("닫기", "tour-next", ()=> end(false)));
+      return;
+    }
     if(mode === "notice"){
       stepEl.textContent = ""; skipEl.hidden = true; foot.classList.add("is-empty");
       const latest = UPDATE_LOG[0].date, items = UPDATE_LOG.filter(e=> e.date === latest);
@@ -2016,7 +2028,27 @@ const Tour = (function(){
     onEnd = null; mode = "notice"; i = -1; open(); render(); place();
     bub.querySelector(".tour-next")?.focus({preventScroll:true, focusVisible:false});
   }
-  return {offer, start, notice, active: ()=> !!mode};
+  let sayHTML = "";
+  function say(html){ if(mode) return; sayHTML = html; onEnd = null; mode = "say"; i = -1; open(); render(); place(); bub.querySelector(".tour-next")?.focus({preventScroll:true, focusVisible:false}); }
+  return {offer, start, notice, say, active: ()=> !!mode};
+})();
+
+/* ============ 홈 화면에 추가 (설치) ============ */
+(function initInstall(){
+  const b = document.getElementById("heroInstall");
+  if(!b) return;
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  if(standalone) return;   // 이미 설치해서 앱으로 연 경우 숨김
+  const ua = navigator.userAgent;
+  const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  let deferred = null;
+  addEventListener("beforeinstallprompt", e=>{ e.preventDefault(); deferred = e; b.hidden = false; });   // 안드로이드·PC 크롬/엣지/삼성 인터넷
+  addEventListener("appinstalled", ()=>{ deferred = null; b.hidden = true; });
+  if(isIOS) b.hidden = false;   // 아이폰·아이패드: 설치 창이 없어서 방법 안내
+  b.addEventListener("click", async ()=>{
+    if(deferred){ deferred.prompt(); try{ await deferred.userChoice; }catch(e){} deferred = null; b.hidden = true; return; }
+    if(isIOS) Tour.say("지휘관님, 아이폰·아이패드에서는 이렇게 추가할 수 있어요.<span class=\"tour-news tour-plain\"><span>1. 사파리 아래쪽 <b>공유 버튼</b>(네모에 위쪽 화살표)을 눌러 주세요.</span><span>2. 목록에서 <b>홈 화면에 추가</b>를 누르면 끝이에요.</span></span>");
+  });
 })();
 
 /* ============ Theme ============ */

@@ -1864,7 +1864,7 @@ document.addEventListener("keydown", (e)=>{
 /* ============ 사이트 둘러보기 (첫 방문 튜토리얼) ============ */
 const Tour = (function(){
   const KEY = "nikke-tour-done";
-  const STEPS = [
+  const ALL_STEPS = [
     {sel:null, text:"반가워요, 지휘관님!&nbsp;저는 <b>시프티</b>예요. 이 사이트는 니케 스토리를 <b>어떤 순서로 보면 좋을지</b> 정리한 가이드예요. 지금부터 사용법을 하나씩 알려드릴게요."},
     {sel:"#heroReadme", text:"지휘관님, 스토리를 보기 전에 꼭 알아둘 내용은 여기 <b>읽어주세요</b>에 정리되어 있어요. 새 업데이트가 있으면 빨간 점으로 알려드릴게요."},
     {sel:"#timelineGrid .card", text:()=> innerWidth >= 768
@@ -1876,9 +1876,13 @@ const Tour = (function(){
     {sel:".dock", pad:6, text:"아래 바에서는 지금 보고 있는 위치가 보여요. 목록을 열면 원하는 스토리로 <b>바로 이동</b>할 수 있어요."},
     {sel:"#archives .section-head", text:"감상 순서를 다 따라오셨다면 <b>추천 아카이브</b>도 확인해 주세요. 메인 스토리와 별개로 감상하면 좋은 지난 이벤트들이에요."},
     {sel:"#contents .section-head", text:"<b>추천 콘텐츠</b>에는 감상 순서에는 없지만 함께 보면 좋은 콘텐츠를 모아 뒀어요."},
+    {sel:"#heroInstall", pad:8, need:()=>{ const b = document.getElementById("heroInstall"); return b && !b.hidden; }, text:"<b>홈 화면에 추가</b>를 누르면 이 사이트를 앱처럼 바로 열 수 있어요. 이어서 감상할 때 편하실 거예요."},
     {sel:".btn-sister", pad:8, text:"니케를 막 시작하셨다면 <b>뉴비 FAQ</b>도 함께 봐 주세요. 처음 지휘관님들이 자주 묻는 질문을 모아 둔 사이트예요."},
     {sel:null, top:true, text:"안내는 여기까지예요. 그럼 즐거운 감상 되세요, 지휘관님! 다시 보고 싶으시면 읽어주세요 창의 <b>사이트 둘러보기</b>를 눌러 주세요."}
   ];
+  // 조건부 단계(need)는 둘러보기 시작 시점에 해당될 때만 포함 — 예: 홈 화면에 추가 버튼이 보일 때만
+  let STEPS = ALL_STEPS;
+  const pickSteps = ()=>{ STEPS = ALL_STEPS.filter(st=> !st.need || st.need()); };
   const layer = document.getElementById("tourLayer"), hole = document.getElementById("tourHole"), bub = document.getElementById("tourBubble");
   const skipEl = document.getElementById("tourSkip");
   const textEl = document.getElementById("tourText"), stepEl = document.getElementById("tourStep"), actEl = document.getElementById("tourActions"), dotsEl = document.getElementById("tourDots");
@@ -2002,7 +2006,7 @@ const Tour = (function(){
     mode = "offer"; i = -1; open(); render(); place();
     bub.querySelector(".tour-next")?.focus({preventScroll:true, focusVisible:false});
   }
-  function start(){ if(mode !== "offer") open(); mode = "tour"; go(0); }
+  function start(){ if(mode !== "offer") open(); pickSteps(); mode = "tour"; go(0); }
   function end(markSeen){
     if(!mode) return;
     clearDemo();

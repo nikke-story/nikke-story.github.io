@@ -726,8 +726,9 @@ footer.site-footer .nw{white-space:nowrap;}
 .ny-garland .gf text{font-family:var(--font-display); font-weight:800; fill:#fff; text-anchor:middle; dominant-baseline:central;}
 .ny-garland .gf.plain{opacity:.5;}
 @keyframes nySway{from{rotate:-5deg;} to{rotate:5deg;}}
-.ny-fx{height:min(460px, 60vh); z-index:30;
+.ny-fx{height:min(300px, 38vh); z-index:30;
   -webkit-mask-image:linear-gradient(to bottom, #000 45%, transparent 100%); mask-image:linear-gradient(to bottom, #000 45%, transparent 100%);}
+@media (max-width:767px){ .ny-fx{height:min(170px, 24vh);} }   /* 모바일은 더 짧게 */
 @media (prefers-reduced-motion: reduce){ .ny-garland .gf{animation:none;} .ny-fx{display:none;} }
 /* recommended contents: video cards with thumbnail art */
 .vcard-list{list-style:none; display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:12px; margin-top:18px;}
@@ -1937,7 +1938,7 @@ const DECOR = {from:GREETING.from, to:GREETING.to, rows:["2027 HAPPY NEW YEAR"]}
   g.before(cv);
   const c = cv.getContext("2d"), P = [];
   let W = 0, H = 0, raf = 0;
-  const need = ()=> W < 600 ? 28 : 56;
+  const need = ()=> W < 600 ? 18 : 44;   // 영역이 짧아진 만큼 개수도 줄임
   const make = (k, anyY)=> ({x:Math.random() * W, y:anyY ? Math.random() * H : -10 - Math.random() * 40, vx:(Math.random() - .5) * .8, vy:.7 + Math.random() * 1.1,
     w:4 + Math.random() * 5, h:6 + Math.random() * 7, r:Math.random() * 6, vr:(Math.random() - .5) * .16, sw:Math.random() * 6, col:COL[k % COL.length]});
   const fit = ()=>{

@@ -299,6 +299,15 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 .tour-dots i.on{background:var(--red); width:16px; border-radius:999px;}
 @media (prefers-reduced-motion: reduce){ .tour-hole, .tour-bubble{transition:none;} }
 .tour-instant .tour-hole, .tour-instant .tour-bubble{transition:none !important;}
+/* 기간 인사 창: 위쪽 색 띠 + 큰 연도 + 살짝 튀어나오는 등장, 뒤로 색종이 */
+.tour-bubble.is-greet{overflow:hidden; padding-top:20px; animation:greetPop .55s cubic-bezier(.2,1.5,.4,1) both;}
+.tour-bubble.is-greet::after{content:""; position:absolute; inset:0 0 auto 0; height:5px; background:linear-gradient(90deg, var(--c-main), var(--amber), var(--c-event), var(--c-bond));}
+.greet-year{display:block; margin:2px 0 6px; font-family:var(--font-mono); font-size:2.1rem; font-weight:800; letter-spacing:.06em; line-height:1.1;
+  background:linear-gradient(90deg, var(--c-main), var(--amber) 45%, var(--c-bond)); -webkit-background-clip:text; background-clip:text; color:transparent;}
+.greet-year small{display:block; font-size:.68rem; letter-spacing:.32em; font-weight:700; color:var(--text-3); -webkit-text-fill-color:var(--text-3); margin-top:2px;}
+@keyframes greetPop{from{opacity:0; scale:.86;} to{opacity:1; scale:1;}}
+.greet-fx{position:absolute; inset:0; pointer-events:none;}
+@media (prefers-reduced-motion: reduce){ .tour-bubble.is-greet{animation:none;} .greet-fx{display:none;} }
 /* 두 곳을 함께 비출 때(여기까지 감상 + 하단바): 어두운 막에 구멍 두 개를 뚫고, 테두리는 각 구멍에 */
 .tour-dim{position:fixed; inset:0; background:rgba(8,10,16,.62); display:none; pointer-events:none;}
 .tour-hole2{display:none;}
@@ -1842,11 +1851,29 @@ function markUpdatesSeen(){
   try{ localStorage.setItem(INTRO_SEEN_KEY, updateSignature()); }catch(e){}
   setUnread(false);
 }
+/* 기간 한정 인사: 기간 안에 브라우저마다 한 번만 (id를 바꾸면 새 인사로 취급) */
+const GREETING = {id:"2027-newyear", from:"2027-01-01", to:"2027-01-07",
+  html:"<span class=\"greet-year\">2027<small>HAPPY NEW YEAR</small></span>2027년 새해 복 많이 받으세요, 지휘관님!<br>올해도 지휘관님 곁에 행복과 사랑이 가득하길 빌어요!"};
+const GREETING_KEY = "nikke-greeting";
+function greetingDue(){
+  const d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  if(!GREETING || today < GREETING.from || today > GREETING.to) return false;
+  try{ return localStorage.getItem(GREETING_KEY) !== GREETING.id; }catch(e){ return false; }
+}
 (function initUnread(){
-  // 확인용 주소: ?tour → 항상 둘러보기 안내, ?notice → 항상 업데이트 알림 (방문 기록과 무관, 기록도 바꾸지 않음)
+  // 확인용 주소: ?tour → 항상 둘러보기 안내, ?notice → 항상 업데이트 알림, ?greet → 항상 기간 인사 (방문 기록과 무관, 기록도 바꾸지 않음)
   const q = new URLSearchParams(location.search);
+  if(q.has("greet")){ setTimeout(()=> Tour.say(GREETING.html, null, true), 500); return; }
+  // 인사 기간이면 인사를 먼저 보여주고, 닫으면 원래 뜰 창(둘러보기·업데이트 알림)이 이어서 뜸
+  let next = null;
+  const greet = !q.has("tour") && !q.has("notice") && greetingDue();
   if(q.has("tour")){ setTimeout(()=> Tour.offer(openIntro, true), 500); return; }
   if(q.has("notice")){ setUnread(true); setTimeout(()=> Tour.notice(true), 600); return; }
+  if(greet){
+    try{ localStorage.setItem(GREETING_KEY, GREETING.id); }catch(e){}
+    setTimeout(()=> Tour.say(GREETING.html, ()=> next && next(), true), 500);
+  }
+  const show = greet ? (fn)=>{ next = fn; } : (fn, ms)=> setTimeout(fn, ms);
   let seen = null;
   try{ seen = localStorage.getItem(INTRO_SEEN_KEY); }catch(e){ seen = updateSignature(); }
   let hasMarker = null;
@@ -1855,11 +1882,11 @@ function markUpdatesSeen(){
     // true first visit: dot + auto-open (unless a saved position exists)
     setUnread(true);
     // 첫 방문: 둘러보기 안내 → (끝나거나 건너뛰면) 읽어주세요
-    if(!hasMarker) setTimeout(()=> Tour.offer(openIntro), 500);
+    if(!hasMarker) show(()=> Tour.offer(openIntro), 500);
   }else if(seen !== updateSignature()){
     // returning visitor with an unseen update: dot + 시프티 업데이트 알림(업데이트마다 한 번)
     setUnread(true);
-    setTimeout(()=> Tour.notice(), 600);
+    show(()=> Tour.notice(), 600);
   }
 })();
 
@@ -1967,7 +1994,7 @@ const Tour = (function(){
     if(mode === "say"){
       stepEl.textContent = ""; skipEl.hidden = true; foot.classList.add("is-empty");
       textEl.innerHTML = sayHTML;
-      actEl.append(btn("닫기", "tour-next", ()=> end(false)));
+      actEl.append(btn(bub.classList.contains("is-greet") ? "고마워요!" : "닫기", "tour-next", ()=> end(false)));
       return;
     }
     if(mode === "notice"){
@@ -2019,6 +2046,7 @@ const Tour = (function(){
     if(!mode) return;
     clearDemo();
     mode = null; i = -1; markSeen && markDone();
+    bub.classList.remove("is-greet"); layer.querySelector(".greet-fx")?.remove();
     layer.classList.remove("on"); layer.setAttribute("aria-hidden", "true");
     removeEventListener("scroll", loop); removeEventListener("resize", loop);
     if(returnFocus && returnFocus.focus) returnFocus.focus({preventScroll:true});
@@ -2048,7 +2076,35 @@ const Tour = (function(){
     bub.querySelector(".tour-next")?.focus({preventScroll:true, focusVisible:false});
   }
   let sayHTML = "";
-  function say(html){ if(mode) return; sayHTML = html; onEnd = null; mode = "say"; i = -1; open(); render(); place(); bub.querySelector(".tour-next")?.focus({preventScroll:true, focusVisible:false}); }
+  // 색종이: 창을 닫을 때까지 위에서 계속 흩날리며 떨어짐 (창 뒤, 어두운 배경 위)
+  function confetti(){
+    if(reduce) return;
+    const cv = document.createElement("canvas"); cv.className = "greet-fx";
+    layer.insertBefore(cv, bub);
+    let dpr = 1, W = 0, H = 0; const c = cv.getContext("2d");
+    const fit = ()=>{   // 창 크기가 바뀌면 캔버스도 새 크기에 맞추고, 색종이 가로 위치는 비율대로 옮김
+      const oldW = W; dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
+      cv.width = W * dpr; cv.height = H * dpr; c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if(oldW){ for(const q of P) q.x = q.x / oldW * W; topUp(); }
+    };
+    const P = []; fit(); addEventListener("resize", fit);
+    const cs = getComputedStyle(document.documentElement), col = ["--c-main","--c-event","--c-side","--c-bond","--amber"].map(v=> cs.getPropertyValue(v).trim() || "#e33");
+    const need = ()=> W < 600 ? 70 : 130;   // 창 폭에 맞는 색종이 수
+    const topUp = ()=>{ for(let k = P.length; k < need(); k++) P.push({x:Math.random() * W, y:-20 - Math.random() * H * .6, vx:(Math.random() - .5) * 1.2, vy:1.6 + Math.random() * 2.2,
+      w:5 + Math.random() * 6, h:8 + Math.random() * 8, r:Math.random() * 6, vr:(Math.random() - .5) * .25, sw:Math.random() * 6, col:col[k % col.length]}); if(P.length > need()) P.length = need(); };
+    topUp();
+    const t0 = performance.now();
+    (function frame(t){
+      if(!cv.isConnected){ removeEventListener("resize", fit); return; }
+      const e = t - t0;
+      c.clearRect(0, 0, W, H);
+      for(const q of P){ q.x += q.vx + Math.sin((e / 400) + q.sw) * .6; q.y += q.vy; q.r += q.vr;
+        if(q.y > H + 20){ q.y = -20 - Math.random() * 60; q.x = Math.random() * W; }   // 바닥에 닿으면 위에서 다시
+        c.save(); c.translate(q.x, q.y); c.rotate(q.r); c.scale(1, Math.abs(Math.cos(q.r * 1.7)) * .8 + .2); c.fillStyle = q.col; c.fillRect(-q.w / 2, -q.h / 2, q.w, q.h); c.restore(); }
+      requestAnimationFrame(frame);
+    })(t0);
+  }
+  function say(html, cb, greet){ if(mode) return; sayHTML = html; onEnd = cb || null; bub.classList.toggle("is-greet", !!greet); if(greet) confetti(); mode = "say"; i = -1; open(); render(); place(); bub.querySelector(".tour-next")?.focus({preventScroll:true, focusVisible:false}); }
   return {offer, start, notice, say, active: ()=> !!mode};
 })();
 

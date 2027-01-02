@@ -726,7 +726,9 @@ footer.site-footer .nw{white-space:nowrap;}
 .ny-garland .gf text{font-family:var(--font-display); font-weight:800; fill:#fff; text-anchor:middle; dominant-baseline:central;}
 .ny-garland .gf.plain{opacity:.5;}
 @keyframes nySway{from{rotate:-5deg;} to{rotate:5deg;}}
-.ny-fx{height:min(300px, 38vh); z-index:30;
+.ny-fx{height:min(300px, 38vh); z-index:30; transition:opacity .4s ease;}
+.ny-fx.is-off{opacity:0;}   /* 스크롤을 내리면 색종이가 서서히 사라짐 */
+.ny-fx{
   -webkit-mask-image:linear-gradient(to bottom, #000 45%, transparent 100%); mask-image:linear-gradient(to bottom, #000 45%, transparent 100%);}
 @media (max-width:767px){ .ny-fx{height:min(170px, 24vh);} }   /* 모바일은 더 짧게 */
 @media (prefers-reduced-motion: reduce){ .ny-garland .gf{animation:none;} .ny-fx{display:none;} }
@@ -1956,10 +1958,14 @@ const DECOR = {from:GREETING.from, to:GREETING.to, rows:["2027 HAPPY NEW YEAR"]}
     for(const q of P){ q.x += q.vx + Math.sin(e / 500 + q.sw) * .4; q.y += q.vy; q.r += q.vr;
       if(q.y > H + 10){ Object.assign(q, make(0, false), {col:q.col}); }
       c.save(); c.translate(q.x, q.y); c.rotate(q.r); c.scale(1, Math.abs(Math.cos(q.r * 1.7)) * .8 + .2); c.fillStyle = q.col; c.fillRect(-q.w / 2, -q.h / 2, q.w, q.h); c.restore(); }
-    if(!document.hidden) raf = requestAnimationFrame(frame);
+    if(!document.hidden && !(off && getComputedStyle(cv).opacity === "0")) raf = requestAnimationFrame(frame);
   }
   const run = ()=>{ if(!raf && !document.hidden) raf = requestAnimationFrame(frame); };
   document.addEventListener("visibilitychange", run);
+  // 맨 위 근처에서만 색종이 표시 — 스크롤을 내리면 사라지고(완전히 사라진 뒤 멈춤), 다시 올라오면 이어서 떨어짐
+  let off = false;
+  const fxScroll = ()=>{ const o = scrollY > 60; if(o === off) return; off = o; cv.classList.toggle("is-off", off); if(!off) run(); };
+  addEventListener("scroll", fxScroll, {passive:true}); fxScroll();
   run();
 })();
 function greetingDue(){
@@ -2101,7 +2107,7 @@ const Tour = (function(){
     if(mode === "say"){
       stepEl.textContent = ""; skipEl.hidden = true; foot.classList.add("is-empty");
       textEl.innerHTML = sayHTML;
-      actEl.append(btn(bub.classList.contains("is-greet") ? "고마워요!" : "닫기", "tour-next", ()=> end(false)));
+      actEl.append(btn(bub.classList.contains("is-greet") ? "Happy New Year!" : "닫기", "tour-next", ()=> end(false)));
       return;
     }
     if(mode === "notice"){
